@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { AuditAction } from "@prisma/client";
 import { headers } from "next/headers";
+import { getClientIp } from "@/lib/rate-limit";
 
 interface LogAuditEventParams {
   action: AuditAction;
@@ -15,10 +16,8 @@ interface LogAuditEventParams {
 export async function logAuditEvent(params: LogAuditEventParams): Promise<void> {
   try {
     const headersList = await headers();
-    const ipAddress =
-      headersList.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      headersList.get("x-real-ip") ??
-      undefined;
+    const ipRaw = await getClientIp();
+    const ipAddress = ipRaw !== "unknown" ? ipRaw : undefined;
     const userAgent = headersList.get("user-agent") ?? undefined;
 
     await db.auditLog.create({

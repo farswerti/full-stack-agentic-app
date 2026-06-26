@@ -3,25 +3,21 @@
 import { signIn, signOut } from "@/lib/auth";
 import { registerSchema, loginSchema } from "@/lib/validations/auth";
 import { db } from "@/lib/db";
-import { rateLimit, getClientIp, RateLimits } from "@/lib/rate-limit";
+import { rateLimit, RateLimits } from "@/lib/rate-limit";
 import { sanitizeText } from "@/lib/sanitize";
+import { withRateLimit, parseFormData, type ActionState } from "@/lib/actions/utils";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 
 export async function loginAction(
-  _prevState: { error: string | null },
+  _prevState: ActionState,
   formData: FormData
-): Promise<{ error: string | null }> {
+): Promise<ActionState> {
   try {
-    const ip = await getClientIp();
-    const rateLimitResult = await rateLimit({
-      identifier: `login:${ip}`,
-      ...RateLimits.AUTH_LOGIN,
-    });
-
-    if (!rateLimitResult.success) {
-      return { error: "Too many login attempts. Please try again later." };
+    const rateLimitError = await withRateLimit("login", RateLimits.AUTH_LOGIN);
+    if (rateLimitError) {
+      return { error: rateLimitError };
     }
 
     const raw = {
@@ -29,14 +25,16 @@ export async function loginAction(
       password: formData.get("password"),
     };
 
-    const parsed = loginSchema.safeParse(raw);
+    const parsed = parseFormData(loginSchema, raw);
     if (!parsed.success) {
-      return { error: parsed.error.errors[0]?.message ?? "Invalid input" };
+      return { error: parsed.error };
     }
+
+    const { email, password } = parsed.data;
 
     // Also rate limit per email to prevent distributed brute force
     const emailRateLimitResult = await rateLimit({
-      identifier: `login:email:${parsed.data.email}`,
+      identifier: `login:email:${email}`,
       windowSeconds: 3600,
       maxRequests: 10,
     });
@@ -45,8 +43,8 @@ export async function loginAction(
     }
 
     await signIn("credentials", {
-      email: parsed.data.email,
-      password: parsed.data.password,
+      email,
+      password,
       redirect: false,
     });
   } catch (error) {
@@ -60,18 +58,13 @@ export async function loginAction(
 }
 
 export async function registerAction(
-  _prevState: { error: string | null },
+  _prevState: ActionState,
   formData: FormData
-): Promise<{ error: string | null }> {
+): Promise<ActionState> {
   try {
-    const ip = await getClientIp();
-    const rateLimitResult = await rateLimit({
-      identifier: `register:${ip}`,
-      ...RateLimits.AUTH_REGISTER,
-    });
-
-    if (!rateLimitResult.success) {
-      return { error: "Too many registration attempts. Please try again later." };
+    const rateLimitError = await withRateLimit("register", RateLimits.AUTH_REGISTER);
+    if (rateLimitError) {
+      return { error: rateLimitError };
     }
 
     const raw = {
@@ -81,14 +74,16 @@ export async function registerAction(
       confirmPassword: formData.get("confirmPassword"),
     };
 
-    const parsed = registerSchema.safeParse(raw);
+    const parsed = parseFormData(registerSchema, raw);
     if (!parsed.success) {
-      return { error: parsed.error.errors[0]?.message ?? "Invalid input" };
+      return { error: parsed.error };
     }
 
-    const sanitizedName = sanitizeText(parsed.data.name);
+    const { name, email, password } = parsed.data;
+
+    const sanitizedName = sanitizeText(name);
     const existingUser = await db.user.findUnique({
-      where: { email: parsed.data.email },
+      where: { email },
       select: { id: true },
     });
 
@@ -96,17 +91,16 @@ export async function registerAction(
       return { error: "An account with this email already exists." };
     }
 
-    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+    const passwordHash = await bcrypt.hash(password, 12);
 
     await db.user.create({
       data: {
         name: sanitizedName,
-        email: parsed.data.email,
+        email,
         passwordHash,
       },
     });
   } catch (error) {
-    // Handle unique constraint violation (email already taken)
     if (
       error instanceof Error &&
       'code' in error &&
