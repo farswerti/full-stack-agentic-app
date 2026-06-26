@@ -87,14 +87,16 @@ export async function registerAction(
     }
 
     const sanitizedName = sanitizeText(parsed.data.name);
+
+    // Always hash to prevent timing side-channel enumeration
+    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+
     const existingUser = await db.user.findUnique({
-      where: { email: parsed.data.email },
+      where: { email: parsed.data.email, deletedAt: null },
       select: { id: true },
     });
 
     if (!existingUser) {
-      const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-
       await db.user.create({
         data: {
           name: sanitizedName,
