@@ -10,7 +10,6 @@ export default auth(function middleware(req: NextRequest & { auth: unknown }) {
   const isAuthRoute =
     pathname.startsWith("/login") || pathname.startsWith("/register");
 
-  // @ts-expect-error - auth is augmented by NextAuth middleware
   const isAuthenticated = !!req.auth;
 
   if (isProtected && !isAuthenticated) {
