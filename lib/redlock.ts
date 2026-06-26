@@ -10,10 +10,11 @@ export const redlock = new Redlock([redis], {
   automaticExtensionThreshold: 500,
 });
 
-redlock.on("error", (error) => {
+redlock.on("error", (error: Error) => {
   if (
     error.message === "The operation was unable to achieve a quorum during its retry window."
   ) {
+    console.warn("[Redlock] Failed to achieve quorum — lock contention or Redis unavailability");
     return;
   }
   console.error("[Redlock] Error:", error);

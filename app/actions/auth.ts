@@ -53,6 +53,7 @@ export async function loginAction(
     if (error instanceof AuthError) {
       return { error: "Invalid email or password." };
     }
+    console.error("[LoginAction] Unexpected error:", error);
     return { error: "An unexpected error occurred." };
   }
 
@@ -114,6 +115,7 @@ export async function registerAction(
     ) {
       return { error: "An account with this email already exists." };
     }
+    console.error("[RegisterAction] Unexpected error:", error);
     return { error: "Failed to create account. Please try again." };
   }
 
@@ -121,6 +123,12 @@ export async function registerAction(
 }
 
 export async function logoutAction(): Promise<void> {
-  await signOut({ redirect: false });
+  try {
+    await signOut({ redirect: false });
+  } catch (error) {
+    console.error("[LogoutAction] Failed to sign out:", error);
+    // Continue to redirect even if sign-out fails server-side;
+    // the client session will be cleared by the redirect to login.
+  }
   redirect("/login");
 }

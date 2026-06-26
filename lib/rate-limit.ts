@@ -21,6 +21,8 @@ export interface RateLimitResult {
 /**
  * Sliding window rate limiter using Redis sorted sets.
  * Uses a Lua script for atomic check-and-increment to avoid counting blocked requests.
+ *
+ * Fails open: if Redis is unavailable, requests are allowed through with a warning log.
  */
 export async function rateLimit(config: RateLimitConfig): Promise<RateLimitResult> {
   const { identifier, windowSeconds, maxRequests } = config;
@@ -55,24 +57,29 @@ export async function rateLimit(config: RateLimitConfig): Promise<RateLimitResul
     end
   `;
 
-  const result = await redis.eval(
-    luaScript,
-    1,
-    key,
-    String(now),
-    String(windowStart),
-    String(maxRequests),
-    member,
-    String(windowSeconds + 1)
-  ) as [number, number];
+  try {
+    const result = await redis.eval(
+      luaScript,
+      1,
+      key,
+      String(now),
+      String(windowStart),
+      String(maxRequests),
+      member,
+      String(windowSeconds + 1)
+    ) as [number, number];
 
-  const count = result[0];
-  const wasAdded = result[1] === 1;
-  const success = wasAdded;
-  const remaining = Math.max(0, maxRequests - count - (wasAdded ? 1 : 0));
-  const reset = Math.floor((now + windowMs) / 1000);
+    const count = result[0];
+    const wasAdded = result[1] === 1;
+    const success = wasAdded;
+    const remaining = Math.max(0, maxRequests - count - (wasAdded ? 1 : 0));
+    const reset = Math.floor((now + windowMs) / 1000);
 
-  return { success, remaining, reset, limit: maxRequests };
+    return { success, remaining, reset, limit: maxRequests };
+  } catch (error) {
+    console.error("[RateLimit] Redis error, failing open for identifier:", identifier, error);
+    return { success: true, remaining: maxRequests - 1, reset: Math.floor((now + windowMs) / 1000), limit: maxRequests };
+  }
 }
 
 /**
