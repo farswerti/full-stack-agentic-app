@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import type { AuditAction } from "@prisma/client";
+import type { AuditAction, Prisma } from "@prisma/client";
 import { headers } from "next/headers";
 
 interface LogAuditEventParams {
@@ -28,7 +28,7 @@ export async function logAuditEvent(params: LogAuditEventParams): Promise<void> 
         entityId: params.entityId,
         userId: params.userId,
         organizationId: params.organizationId,
-        metadata: params.metadata ?? {},
+        metadata: (params.metadata ?? {}) as Prisma.InputJsonValue,
         ipAddress,
         userAgent,
       },
