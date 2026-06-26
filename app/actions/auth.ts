@@ -92,29 +92,28 @@ export async function registerAction(
       select: { id: true },
     });
 
-    if (existingUser) {
-      return { error: "An account with this email already exists." };
+    if (!existingUser) {
+      const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+
+      await db.user.create({
+        data: {
+          name: sanitizedName,
+          email: parsed.data.email,
+          passwordHash,
+        },
+      });
     }
-
-    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-
-    await db.user.create({
-      data: {
-        name: sanitizedName,
-        email: parsed.data.email,
-        passwordHash,
-      },
-    });
   } catch (error) {
-    // Handle unique constraint violation (email already taken)
+    // Suppress unique constraint violations to prevent user enumeration
     if (
       error instanceof Error &&
       'code' in error &&
       (error as { code: string }).code === 'P2002'
     ) {
-      return { error: "An account with this email already exists." };
+      // Fall through — same response as success
+    } else {
+      return { error: "Failed to create account. Please try again." };
     }
-    return { error: "Failed to create account. Please try again." };
   }
 
   redirect("/login?registered=true");
