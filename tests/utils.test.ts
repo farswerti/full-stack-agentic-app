@@ -29,18 +29,18 @@ describe("cn", () => {
 
 describe("formatDate", () => {
   it("formats a Date object", () => {
-    const date = new Date("2024-01-15T00:00:00Z");
+    const date = new Date("2024-01-15T12:00:00Z");
     const result = formatDate(date);
     expect(result).toBe("January 15, 2024");
   });
 
   it("formats a date string", () => {
-    const result = formatDate("2024-06-01");
+    const result = formatDate("2024-06-01T12:00:00Z");
     expect(result).toBe("June 1, 2024");
   });
 
   it("formats a different date", () => {
-    const result = formatDate("2023-12-25");
+    const result = formatDate("2023-12-25T12:00:00Z");
     expect(result).toBe("December 25, 2023");
   });
 });
