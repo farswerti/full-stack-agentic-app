@@ -3,18 +3,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // Mock redis before importing rate-limit
 vi.mock("@/lib/redis", () => ({
   redis: {
-    pipeline: vi.fn(() => ({
-      zremrangebyscore: vi.fn().mockReturnThis(),
-      zcard: vi.fn().mockReturnThis(),
-      zadd: vi.fn().mockReturnThis(),
-      expire: vi.fn().mockReturnThis(),
-      exec: vi.fn().mockResolvedValue([
-        [null, 0], // zremrangebyscore
-        [null, 3], // zcard - 3 existing requests
-        [null, 1], // zadd
-        [null, 1], // expire
-      ]),
-    })),
+    // The rate limiter uses redis.eval() with a Lua script that returns [count, wasAdded]
+    eval: vi.fn().mockResolvedValue([3, 1]), // 3 existing requests, was added
   },
 }));
 
@@ -45,18 +35,7 @@ describe("rateLimit", () => {
 
   it("blocks requests over the limit", async () => {
     const { redis } = await import("@/lib/redis");
-    (redis.pipeline as ReturnType<typeof vi.fn>).mockReturnValue({
-      zremrangebyscore: vi.fn().mockReturnThis(),
-      zcard: vi.fn().mockReturnThis(),
-      zadd: vi.fn().mockReturnThis(),
-      expire: vi.fn().mockReturnThis(),
-      exec: vi.fn().mockResolvedValue([
-        [null, 0],
-        [null, 10], // At limit
-        [null, 1],
-        [null, 1],
-      ]),
-    });
+    (redis.eval as ReturnType<typeof vi.fn>).mockResolvedValue([10, 0]); // At limit, not added
 
     const result = await rateLimit({
       identifier: "test-user",
