@@ -10,6 +10,8 @@ export function generateStaticParams() {
   return platform.dimensions.universes.list().map(({ id }) => ({ universeId: id }));
 }
 
+export const dynamicParams = false;
+
 export default async function UniversePage({ params }: UniversePageProps) {
   const { universeId } = await params;
   const universe = platform.modules.get(`universe.${universeId}`);
