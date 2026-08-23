@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Jurisdiction {
+  id          String   @id
+  name        String
+  countryCode String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  moduleInstalls ModuleInstall[]
+}
+
+model ModuleInstall {
+  id             String   @id @default(cuid())
+  moduleId       String
+  version        String
+  enabled        Boolean  @default(true)
+  jurisdictionId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  jurisdiction Jurisdiction? @relation(fields: [jurisdictionId], references: [id])
+
+  @@unique([moduleId, jurisdictionId])
+  @@index([moduleId])
+}
+
+model ProviderConfig {
+  id           String   @id @default(cuid())
+  providerId   String
+  model        String
+  capabilities String[]
+  enabled      Boolean  @default(true)
+  settings     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([providerId, model])
+  @@index([enabled])
+}
